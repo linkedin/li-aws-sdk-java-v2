@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 SPEC = importlib.util.spec_from_file_location("release", Path(__file__).with_name("check-linkedin-release.py"))
 release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
-VERSION = "2.49.1-li-0.5"
+VERSION = "2.59.1-li-0.5"
 
 
 class ReleaseCheckTest(unittest.TestCase):
@@ -35,7 +35,7 @@ class ReleaseCheckTest(unittest.TestCase):
         release.validate_pom(pom, VERSION)
 
     def test_rejects_invalid_or_mismatched_version(self):
-        for version in ("", "2.49.1-li-0.5-SNAPSHOT", "$(echo bad)", "2.49.1-li-0.999"):
+        for version in ("", "2.59.1-li-0.5-SNAPSHOT", "$(echo bad)", "2.59.1-li-0.999"):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 release.validate_pom(self.pom(), version)
 
@@ -64,11 +64,11 @@ class ReleaseCheckTest(unittest.TestCase):
             path = Path(directory) / "pom.xml"
             path.write_text(
                 '<project xmlns="http://maven.apache.org/POM/4.0.0">'
-                '<parent><version>2.49.1-li-0.4</version></parent></project>'
+                '<parent><version>2.59.1-li-0.4</version></parent></project>'
             )
             with self.assertRaisesRegex(ValueError, "Inconsistent fork version"):
                 release.validate_fork_versions(path, VERSION)
-            path.write_text(path.read_text().replace("2.49.1-li-0.4", VERSION))
+            path.write_text(path.read_text().replace("2.59.1-li-0.4", VERSION))
             release.validate_fork_versions(path, VERSION)
 
     def test_checks_modules_and_profile_modules_not_archetype_templates(self):
@@ -84,7 +84,7 @@ class ReleaseCheckTest(unittest.TestCase):
                 (root / "child").mkdir()
                 (root / "child/pom.xml").write_text(
                     '<project xmlns="http://maven.apache.org/POM/4.0.0">'
-                    '<version>2.49.1-li-0.4</version></project>'
+                    '<version>2.59.1-li-0.4</version></project>'
                 )
                 (root / "template").mkdir()
                 (root / "template/pom.xml").write_text("not an actual Maven POM")
@@ -115,7 +115,7 @@ class ReleaseCheckTest(unittest.TestCase):
         pull = {
             "merged_at": "2026-11-10T00:00:00Z",
             "merge_commit_sha": sha,
-            "base": {"ref": "s3-li-2.49.1", "repo": {"full_name": release.GITHUB_REPOSITORY}},
+            "base": {"ref": "s3-li-2.59.1", "repo": {"full_name": release.GITHUB_REPOSITORY}},
         }
         self.assertTrue(
             release.eligible_release("workflow_dispatch", release.GITHUB_REPOSITORY, release.RELEASE_REF, sha, [])
@@ -128,7 +128,7 @@ class ReleaseCheckTest(unittest.TestCase):
             ("pull_request", release.GITHUB_REPOSITORY, release.RELEASE_REF, [[pull]]),
             ("push", "someone/fork", release.RELEASE_REF, [[pull]]),
             ("workflow_dispatch", release.GITHUB_REPOSITORY, "refs/heads/master", []),
-            ("push", release.GITHUB_REPOSITORY, "refs/tags/s3-li-2.49.1", [[pull]]),
+            ("push", release.GITHUB_REPOSITORY, "refs/tags/s3-li-2.59.1", [[pull]]),
         ):
             with self.subTest(event=event, repository=repository, ref=ref):
                 self.assertFalse(release.eligible_release(event, repository, ref, sha, pages))
@@ -136,7 +136,7 @@ class ReleaseCheckTest(unittest.TestCase):
             ("merged_at", None),
             ("merge_commit_sha", "b" * 40),
             ("base", {"ref": "master", "repo": {"full_name": release.GITHUB_REPOSITORY}}),
-            ("base", {"ref": "s3-li-2.49.1", "repo": {"full_name": "someone/fork"}}),
+            ("base", {"ref": "s3-li-2.59.1", "repo": {"full_name": "someone/fork"}}),
         ):
             other = copy.deepcopy(pull)
             other[key] = value
@@ -223,7 +223,7 @@ class ReleaseCheckTest(unittest.TestCase):
             path = Path(directory) / "pom.xml"
             original = ET.tostring(self.pom(), encoding="unicode")
             path.write_text(original)
-            for expected in ("", "2.49.1-li-0.6", "123\nother=value", "$(echo unsafe)"):
+            for expected in ("", "2.59.1-li-0.6", "123\nother=value", "$(echo unsafe)"):
                 opener = MagicMock()
                 with self.subTest(expected=expected), self.assertRaises(ValueError):
                     release.prepare_release(path, expected, opener)
@@ -243,7 +243,7 @@ class ReleaseCheckTest(unittest.TestCase):
             path = Path(directory) / "pom.xml"
             pom = self.pom()
             dependency = ET.SubElement(pom, f"{{{release.NAMESPACE['m']}}}dependency")
-            ET.SubElement(dependency, f"{{{release.NAMESPACE['m']}}}version").text = "2.49.1-li-0.4"
+            ET.SubElement(dependency, f"{{{release.NAMESPACE['m']}}}version").text = "2.59.1-li-0.4"
             path.write_text(ET.tostring(pom, encoding="unicode"))
             opener = MagicMock()
             with self.assertRaisesRegex(ValueError, "Inconsistent fork version"):

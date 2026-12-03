@@ -14,7 +14,7 @@ from pathlib import Path
 NAMESPACE = {"m": "http://maven.apache.org/POM/4.0.0"}
 REPOSITORY = "https://linkedin.jfrog.io/artifactory/li-aws-sdk-java-v2"
 GITHUB_REPOSITORY = "linkedin/li-aws-sdk-java-v2"
-RELEASE_REF = "refs/heads/s3-li-2.49.1"
+RELEASE_REF = "refs/heads/s3-li-2.59.1"
 
 
 def eligible_release(event, repository, ref, sha, pages):
@@ -27,7 +27,7 @@ def eligible_release(event, repository, ref, sha, pages):
     return any(
         pull["merged_at"] is not None
         and pull["merge_commit_sha"] == sha
-        and pull["base"]["ref"] == "s3-li-2.49.1"
+        and pull["base"]["ref"] == "s3-li-2.59.1"
         and pull["base"]["repo"]["full_name"] == GITHUB_REPOSITORY
         for page in pages
         for pull in page
@@ -36,7 +36,7 @@ def eligible_release(event, repository, ref, sha, pages):
 
 def validate_pom(pom, expected):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-li-[0-9]+\.[0-9]+", expected):
-        raise ValueError("Expected a release version such as 2.49.1-li-0.1, not a snapshot.")
+        raise ValueError("Expected a release version such as 2.59.1-li-0.1, not a snapshot.")
     if pom.findtext("m:version", namespaces=NAMESPACE) != expected:
         raise ValueError("Requested version does not match the checked-out root POM.")
     if pom.findtext("m:groupId", namespaces=NAMESPACE) != "software.amazon.awssdk":

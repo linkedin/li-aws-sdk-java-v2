@@ -1,7 +1,7 @@
 # Publishing the LinkedIn SDK fork
 
 The `Publish LinkedIn SDK` GitHub Actions workflow automatically builds, verifies,
-and deploys the complete Maven reactor after a PR merges into `s3-li-2.49.1`.
+and deploys the complete Maven reactor after a PR merges into `s3-li-2.59.1`.
 Manual runs remain available and default to dry run. The destination is the existing
 `https://linkedin.jfrog.io/artifactory/li-aws-sdk-java-v2` repository. ELR imports
 the published coordinates into internal Artifactory separately. This is the same
@@ -10,11 +10,11 @@ publish-then-import model used by Ambry, not a direct upload to internal Artifac
 ## One-time administrator setup
 
 1. Merge the workflow, release-check script, and this document into
-   `s3-li-2.49.1`. The workflow must also be present on the repository's default
+   `s3-li-2.59.1`. The workflow must also be present on the repository's default
    branch (`master`) for GitHub to expose `workflow_dispatch`. Carry over these
    files only; do not merge the fork's release code into upstream master.
 2. Configure the GitHub environment `jfrog-publish` to allow only the branch
-   `s3-li-2.49.1`, not tags. Remove required reviewers to enable the requested
+   `s3-li-2.59.1`, not tags. Remove required reviewers to enable the requested
    unattended publication policy; environment settings are separate from YAML.
    This also removes the approval gate for manual uploads. Protect the release
    branch with reviewed PRs before enabling unattended publication: merged code
@@ -53,7 +53,7 @@ protection setup before enabling it.
 ## Automatic release
 
 Each release PR must explicitly bump the final integer in the fork version,
-for example `2.49.1-li-0.1` to `2.49.1-li-0.2`, consistently across the actual
+for example `2.59.1-li-0.1` to `2.59.1-li-0.2`, consistently across the actual
 reactor and profile POMs. The workflow publishes the committed version unchanged;
 it does not generate versions, edit POMs, or commit version bumps back to the branch.
 Preflight validates consistency and refuses an already-published version, so a PR
@@ -76,7 +76,7 @@ recovery instructions below.
    the release-branch changes. Preflight checks literal fork versions in the actual
    reactor and profile modules, excluding archetype templates and generated POMs.
    Manual runs require the requested version to match the committed POMs.
-2. In Actions, select **Publish LinkedIn SDK**, choose branch `s3-li-2.49.1`,
+2. In Actions, select **Publish LinkedIn SDK**, choose branch `s3-li-2.59.1`,
    enter the exact committed version, and leave `dry_run=true`.
    Confirm the source SHA and successful full-reactor `clean verify`.
 3. Dispatch the same reviewed commit/version with `dry_run=false` to upload without
@@ -100,7 +100,7 @@ recovery instructions below.
 
 ```bash
 python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-RELEASE_VERSION=2.49.1-li-0.2 python3 .github/scripts/check-linkedin-release.py
+RELEASE_VERSION=2.59.1-li-0.2 python3 .github/scripts/check-linkedin-release.py
 ```
 
 The second command makes read-only requests to JFrog; it never uploads artifacts.
