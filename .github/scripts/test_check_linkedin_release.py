@@ -16,6 +16,7 @@ SPEC = importlib.util.spec_from_file_location("release", Path(__file__).with_nam
 release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
 VERSION = "2.23.3-li-0.5"
+REF = "refs/heads/s3-li-2.23.3"
 
 
 class ReleaseCheckTest(unittest.TestCase):
@@ -38,6 +39,31 @@ class ReleaseCheckTest(unittest.TestCase):
         for version in ("", "2.23.3-li-0.5-SNAPSHOT", "$(echo bad)", "2.23.3-li-0.999"):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 release.validate_pom(self.pom(), version)
+
+    def test_version_must_belong_to_the_release_branch(self):
+        release.validate_pom(self.pom(), VERSION, "2.23.3")
+        for upstream in ("2.59.1", "2.23.30", "2.23"):
+            with self.subTest(upstream=upstream), self.assertRaisesRegex(ValueError, "does not belong"):
+                release.validate_pom(self.pom(), VERSION, upstream)
+
+    def test_release_line_accepts_only_s3_li_semver_branches(self):
+        self.assertEqual(release.release_line(REF), ("s3-li-2.23.3", "2.23.3"))
+        self.assertEqual(release.release_line("refs/heads/s3-li-2.59.1"), ("s3-li-2.59.1", "2.59.1"))
+        for ref in (
+            None,
+            "",
+            "s3-li-2.59.1",
+            "refs/tags/s3-li-2.59.1",
+            "refs/heads/master",
+            "refs/heads/s3-li-",
+            "refs/heads/s3-li-2.59",
+            "refs/heads/s3-li-2.59.1-test",
+            "refs/heads/s3-li-2.59.1/feature",
+            "refs/heads/s3-li-v2.59.1",
+            "refs/heads/xs3-li-2.59.1",
+        ):
+            with self.subTest(ref=ref):
+                self.assertIsNone(release.release_line(ref))
 
     def test_rejects_wrong_destination_or_identity(self):
         for path in (
@@ -118,15 +144,21 @@ class ReleaseCheckTest(unittest.TestCase):
             "base": {"ref": "s3-li-2.23.3", "repo": {"full_name": release.GITHUB_REPOSITORY}},
         }
         self.assertTrue(
-            release.eligible_release("workflow_dispatch", release.GITHUB_REPOSITORY, release.RELEASE_REF, sha, [])
+            release.eligible_release("workflow_dispatch", release.GITHUB_REPOSITORY, REF, sha, [])
         )
         self.assertTrue(
-            release.eligible_release("push", release.GITHUB_REPOSITORY, release.RELEASE_REF, sha, [[], [pull]])
+            release.eligible_release("push", release.GITHUB_REPOSITORY, REF, sha, [[], [pull]])
+        )
+        other_line = dict(pull, base={"ref": "s3-li-2.59.1", "repo": {"full_name": release.GITHUB_REPOSITORY}})
+        self.assertTrue(
+            release.eligible_release("push", release.GITHUB_REPOSITORY, "refs/heads/s3-li-2.59.1", sha, [[other_line]])
         )
         for event, repository, ref, pages in (
-            ("push", release.GITHUB_REPOSITORY, release.RELEASE_REF, []),
-            ("pull_request", release.GITHUB_REPOSITORY, release.RELEASE_REF, [[pull]]),
-            ("push", "someone/fork", release.RELEASE_REF, [[pull]]),
+            ("push", release.GITHUB_REPOSITORY, REF, []),
+            ("push", release.GITHUB_REPOSITORY, "refs/heads/s3-li-2.59.1", [[pull]]),
+            ("push", release.GITHUB_REPOSITORY, "refs/heads/s3-li-2.59.1-test", [[pull]]),
+            ("pull_request", release.GITHUB_REPOSITORY, REF, [[pull]]),
+            ("push", "someone/fork", REF, [[pull]]),
             ("workflow_dispatch", release.GITHUB_REPOSITORY, "refs/heads/master", []),
             ("push", release.GITHUB_REPOSITORY, "refs/tags/s3-li-2.23.3", [[pull]]),
         ):
@@ -142,7 +174,7 @@ class ReleaseCheckTest(unittest.TestCase):
             other[key] = value
             with self.subTest(key=key, value=value):
                 self.assertFalse(
-                    release.eligible_release("push", release.GITHUB_REPOSITORY, release.RELEASE_REF, sha, [[other]])
+                    release.eligible_release("push", release.GITHUB_REPOSITORY, REF, sha, [[other]])
                 )
 
     def test_selection_cli_writes_github_outputs(self):
@@ -158,7 +190,7 @@ class ReleaseCheckTest(unittest.TestCase):
                     env={
                         "GITHUB_EVENT_NAME": event,
                         "GITHUB_REPOSITORY": release.GITHUB_REPOSITORY,
-                        "GITHUB_REF": release.RELEASE_REF,
+                        "GITHUB_REF": REF,
                         "GITHUB_SHA": "a" * 40,
                         "GITHUB_OUTPUT": str(output),
                         "PYTHONDONTWRITEBYTECODE": "1",
@@ -177,15 +209,35 @@ class ReleaseCheckTest(unittest.TestCase):
                 env = {
                     "GITHUB_EVENT_NAME": event,
                     "GITHUB_OUTPUT": str(output),
+                    "GITHUB_REF": REF,
                     "RELEASE_VERSION": requested,
                 }
                 with self.subTest(event=event), patch.dict(os.environ, env, clear=True), \
                         patch.object(sys, "argv", ["check-linkedin-release.py", "--prepare"]), \
                         patch.object(release, "prepare_release", return_value=VERSION) as prepare:
                     release.main()
-                prepare.assert_called_once_with(Path("pom.xml"), expected)
+                prepare.assert_called_once_with(Path("pom.xml"), expected, upstream="2.23.3")
                 self.assertEqual(output.read_text(), f"version={VERSION}\n")
                 output.unlink()
+
+    def test_prepare_cli_requires_a_release_branch(self):
+        for ref in ("refs/heads/master", "refs/heads/s3-li-2.23.3-test"):
+            env = {"GITHUB_EVENT_NAME": "push", "GITHUB_OUTPUT": os.devnull, "GITHUB_REF": ref, "RELEASE_VERSION": ""}
+            with self.subTest(ref=ref), patch.dict(os.environ, env, clear=True), \
+                    patch.object(sys, "argv", ["check-linkedin-release.py", "--prepare"]), \
+                    patch.object(release, "prepare_release") as prepare, \
+                    self.assertRaisesRegex(ValueError, "s3-li-X.Y.Z"):
+                release.main()
+            prepare.assert_not_called()
+
+    def test_prepare_rejects_committed_version_from_another_line_before_network(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "pom.xml"
+            path.write_text(ET.tostring(self.pom(), encoding="unicode"))
+            opener = MagicMock()
+            with self.assertRaisesRegex(ValueError, "does not belong"):
+                release.prepare_release(path, opener=opener, upstream="2.59.1")
+            opener.assert_not_called()
 
     def test_uses_committed_version_without_changing_reactor_profile_poms_or_templates(self):
         with TemporaryDirectory() as directory:

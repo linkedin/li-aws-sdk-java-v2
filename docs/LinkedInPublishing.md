@@ -1,7 +1,10 @@
 # Publishing the LinkedIn SDK fork
 
 The `Publish LinkedIn SDK` GitHub Actions workflow automatically builds, verifies,
-and deploys the complete Maven reactor after a PR merges into `s3-li-2.23.3`.
+and deploys the complete Maven reactor after a PR merges into a release branch named
+`s3-li-X.Y.Z`, where `X.Y.Z` is the upstream SDK version (for example `s3-li-2.23.3`
+or `s3-li-2.59.1`). A release branch only publishes `X.Y.Z-li-A.B` versions of its own
+upstream version; other `s3-li-*` names, such as `s3-li-2.59.1-test`, never publish.
 Manual runs remain available and default to dry run. The destination is the existing
 `https://linkedin.jfrog.io/artifactory/li-aws-sdk-java-v2` repository. ELR imports
 the published coordinates into internal Artifactory separately. This is the same
@@ -9,12 +12,13 @@ publish-then-import model used by Ambry, not a direct upload to internal Artifac
 
 ## One-time administrator setup
 
-1. Merge the workflow, release-check script, and this document into
-   `s3-li-2.23.3`. The workflow must also be present on the repository's default
+1. Merge the workflow, release-check script, and this document into each
+   `s3-li-X.Y.Z` release branch. The workflow must also be present on the repository's default
    branch (`master`) for GitHub to expose `workflow_dispatch`. Carry over these
    files only; do not merge the fork's release code into upstream master.
-2. Configure the GitHub environment `jfrog-publish` to allow only the branch
-   `s3-li-2.23.3`, not tags. Remove required reviewers to enable the requested
+2. Configure the GitHub environment `jfrog-publish` to allow only the explicit
+   release branches, such as `s3-li-2.23.3`, not a wildcard or tags. Adding a new
+   release line requires an administrator to add its branch here. Remove required reviewers to enable the requested
    unattended publication policy; environment settings are separate from YAML.
    This also removes the approval gate for manual uploads. Protect the release
    branch with reviewed PRs before enabling unattended publication: merged code
@@ -76,7 +80,7 @@ recovery instructions below.
    the release-branch changes. Preflight checks literal fork versions in the actual
    reactor and profile modules, excluding archetype templates and generated POMs.
    Manual runs require the requested version to match the committed POMs.
-2. In Actions, select **Publish LinkedIn SDK**, choose branch `s3-li-2.23.3`,
+2. In Actions, select **Publish LinkedIn SDK**, choose the `s3-li-X.Y.Z` branch,
    enter the exact committed version, and leave `dry_run=true`.
    Confirm the source SHA and successful full-reactor `clean verify`.
 3. Dispatch the same reviewed commit/version with `dry_run=false` to upload without

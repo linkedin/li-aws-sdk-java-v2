@@ -3,7 +3,7 @@ name: Publish LinkedIn SDK
 on:
   push:
     branches:
-      - s3-li-2.23.3
+      - 's3-li-*'
   workflow_dispatch:
     inputs:
       version:
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   select:
-    if: github.repository == 'linkedin/li-aws-sdk-java-v2' && github.ref == 'refs/heads/s3-li-2.23.3'
+    if: github.repository == 'linkedin/li-aws-sdk-java-v2' && startsWith(github.ref, 'refs/heads/s3-li-')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -56,7 +56,7 @@ jobs:
 
   publish:
     needs: select
-    if: needs.select.outputs.eligible == 'true' && github.repository == 'linkedin/li-aws-sdk-java-v2' && github.ref == 'refs/heads/s3-li-2.23.3'
+    if: needs.select.outputs.eligible == 'true' && github.repository == 'linkedin/li-aws-sdk-java-v2' && startsWith(github.ref, 'refs/heads/s3-li-')
     runs-on: ubuntu-latest
     timeout-minutes: 180
     environment: jfrog-publish
