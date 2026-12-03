@@ -38,6 +38,7 @@ import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.GenericFutureListener;
 import io.netty.util.concurrent.Promise;
 import java.io.IOException;
+import java.net.SocketException;
 import java.nio.channels.ClosedChannelException;
 import java.time.Duration;
 import java.util.concurrent.TimeoutException;
@@ -366,6 +367,24 @@ public class NettyUtilsTest {
         assertThat(output).isInstanceOf(IOException.class);
         assertThat(output.getCause()).isInstanceOf(IOException.class);
         assertThat(output.getMessage()).isNotNull();
+    }
+
+    @Test
+    public void decorateException_with_SocketException_reset() {
+        SocketException cause = new SocketException("Connection reset");
+
+        Throwable output = NettyUtils.decorateException(null, cause);
+
+        assertThat(output).isInstanceOf(IOException.class)
+                          .hasMessage(NettyUtils.CLOSED_CHANNEL_ERROR_MESSAGE)
+                          .hasCause(cause);
+    }
+
+    @Test
+    public void decorateException_with_unrelatedIOException_returnsOriginal() {
+        IOException cause = new IOException("Connection reset configuration is invalid");
+
+        assertThat(NettyUtils.decorateException(null, cause)).isSameAs(cause);
     }
 
     @Test

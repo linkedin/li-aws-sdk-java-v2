@@ -84,7 +84,7 @@ public final class NettyUtils {
         String message = originalCause.getMessage();
         return originalCause instanceof IOException &&
                message != null &&
-               message.contains("Connection reset by peer");
+               (message.equals("Connection reset") || message.contains("Connection reset by peer"));
     }
 
     private static boolean isAcquireTimeoutException(Throwable originalCause) {

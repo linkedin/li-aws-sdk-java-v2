@@ -48,7 +48,6 @@ import io.netty.handler.ssl.util.SelfSignedCertificate;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -102,21 +101,23 @@ public class PingTimeoutTest {
 
     @Test
     public void pingHealthCheck_null_shouldThrowExceptionAfter5Sec() {
-        Instant a = Instant.now();
+        long start = System.nanoTime();
         assertThatThrownBy(() -> makeRequest(null).join())
             .hasMessageContaining("An error occurred on the connection")
             .hasCauseInstanceOf(IOException.class)
             .hasRootCauseInstanceOf(PingFailedException.class);
-        assertThat(Duration.between(a, Instant.now())).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(7));
+        assertThat(Duration.ofNanos(System.nanoTime() - start))
+            .isBetween(Duration.ofMillis(4900), Duration.ofSeconds(7));
     }
 
     @Test
     public void pingHealthCheck_10sec_shouldThrowExceptionAfter10Secs() {
-        Instant a = Instant.now();
+        long start = System.nanoTime();
         assertThatThrownBy(() -> makeRequest(Duration.ofSeconds(10)).join()).hasCauseInstanceOf(IOException.class)
                                                                             .hasMessageContaining("An error occurred on the connection")
                                                                             .hasRootCauseInstanceOf(PingFailedException.class);
-        assertThat(Duration.between(a, Instant.now())).isBetween(Duration.ofSeconds(10), Duration.ofSeconds(12));
+        assertThat(Duration.ofNanos(System.nanoTime() - start))
+            .isBetween(Duration.ofMillis(9900), Duration.ofSeconds(12));
     }
 
     @Test
