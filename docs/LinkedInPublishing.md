@@ -100,7 +100,7 @@ recovery instructions below.
 
 ```bash
 python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-RELEASE_VERSION=2.49.1-li-0.2 python3 .github/scripts/check-linkedin-release.py
+RELEASE_VERSION=2.49.1-li-0.3 python3 .github/scripts/check-linkedin-release.py
 ```
 
 The second command makes read-only requests to JFrog; it never uploads artifacts.
