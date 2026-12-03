@@ -14,7 +14,7 @@ env:
 
 jobs:
   aws-sdk-pr-build:
-    if: github.event_name == 'merge_group' || github.event.pull_request.draft == false
+    if: github.repository == 'aws/aws-sdk-java-v2' && (github.event_name == 'merge_group' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     permissions:
       id-token: write
