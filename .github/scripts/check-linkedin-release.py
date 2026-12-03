@@ -14,11 +14,21 @@ from pathlib import Path
 NAMESPACE = {"m": "http://maven.apache.org/POM/4.0.0"}
 REPOSITORY = "https://linkedin.jfrog.io/artifactory/li-aws-sdk-java-v2"
 GITHUB_REPOSITORY = "linkedin/li-aws-sdk-java-v2"
-RELEASE_REF = "refs/heads/s3-li-2.23.3"
+RELEASE_BRANCH = re.compile(r"s3-li-([0-9]+\.[0-9]+\.[0-9]+)")
+
+
+def release_line(ref):
+    """Return (branch, upstream version) for refs/heads/s3-li-X.Y.Z, otherwise None."""
+    prefix = "refs/heads/"
+    if not ref or not ref.startswith(prefix):
+        return None
+    match = RELEASE_BRANCH.fullmatch(ref[len(prefix):])
+    return (match.group(0), match.group(1)) if match else None
 
 
 def eligible_release(event, repository, ref, sha, pages):
-    if repository != GITHUB_REPOSITORY or ref != RELEASE_REF:
+    line = release_line(ref)
+    if repository != GITHUB_REPOSITORY or line is None:
         return False
     if event == "workflow_dispatch":
         return True
@@ -27,16 +37,18 @@ def eligible_release(event, repository, ref, sha, pages):
     return any(
         pull["merged_at"] is not None
         and pull["merge_commit_sha"] == sha
-        and pull["base"]["ref"] == "s3-li-2.23.3"
+        and pull["base"]["ref"] == line[0]
         and pull["base"]["repo"]["full_name"] == GITHUB_REPOSITORY
         for page in pages
         for pull in page
     )
 
 
-def validate_pom(pom, expected):
+def validate_pom(pom, expected, upstream=None):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-li-[0-9]+\.[0-9]+", expected):
         raise ValueError("Expected a release version such as 2.23.3-li-0.5, not a snapshot.")
+    if upstream is not None and not expected.startswith(f"{upstream}-li-"):
+        raise ValueError(f"Version {expected} does not belong to release branch s3-li-{upstream}.")
     if pom.findtext("m:version", namespaces=NAMESPACE) != expected:
         raise ValueError("Requested version does not match the checked-out root POM.")
     if pom.findtext("m:groupId", namespaces=NAMESPACE) != "software.amazon.awssdk":
@@ -83,10 +95,10 @@ def validate_fork_versions(path, expected, seen=None):
     return seen
 
 
-def prepare_release(path, expected=None, opener=urllib.request.urlopen):
+def prepare_release(path, expected=None, opener=urllib.request.urlopen, upstream=None):
     pom = ET.parse(path).getroot()
     version = pom.findtext("m:version", namespaces=NAMESPACE) if expected is None else expected
-    validate_pom(pom, version or "")
+    validate_pom(pom, version or "", upstream)
     validate_fork_versions(path, version)
     require_unpublished(version, opener)
     return version
@@ -109,7 +121,10 @@ def main():
         print("Release selected." if eligible else "No matching merged release PR; publishing skipped.")
         return
     expected = None if args.prepare and os.environ["GITHUB_EVENT_NAME"] == "push" else os.environ["RELEASE_VERSION"]
-    version = prepare_release(Path("pom.xml"), expected)
+    line = release_line(os.environ.get("GITHUB_REF"))
+    if args.prepare and line is None:
+        raise ValueError("Publishing requires a release branch named s3-li-X.Y.Z.")
+    version = prepare_release(Path("pom.xml"), expected, upstream=line[1] if line else None)
     if args.prepare:
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             output.write(f"version={version}\n")
